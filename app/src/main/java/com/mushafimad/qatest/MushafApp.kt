@@ -11,7 +11,7 @@ import org.koin.core.logger.Level
 class MushafApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        
+
         startKoin {
             androidLogger(Level.ERROR)
             androidContext(this@MushafApp)

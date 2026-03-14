@@ -43,10 +43,15 @@ android {
 dependencies {
     // The library under test
     implementation("com.github.YahiaRagae.mushaf-imad-android:mushaf-ui:0.1")
+    implementation("com.github.YahiaRagae.mushaf-imad-android:mushaf-core:0.1")
 
     // Core Android/Compose dependencies
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation(platform("androidx.compose:compose-bom:2023.10.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    
+    // Koin for dependency injection
+    implementation("io.insert-koin:koin-android:3.5.6")
+    implementation("io.insert-koin:koin-androidx-compose:3.5.6")
 }
