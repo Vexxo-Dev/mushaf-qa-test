@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mushafimad.core.MushafInitializer
+import com.mushafimad.core.domain.models.Verse
 import com.mushafimad.core.domain.repository.QuranRepository
 import com.mushafimad.ui.mushaf.MushafView
 import org.koin.android.ext.android.inject
@@ -29,7 +31,7 @@ class MainActivity : ComponentActivity() {
             {
                 setContent {
                     MaterialTheme {
-                        QA21TestScreen()
+                        QA24TestScreen()
                     }
                 }
             },
@@ -38,28 +40,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// ── Data model for each initialPage test scenario ─────────────────────────────
-private data class PageScenario(val tcLabel: String, val description: String, val page: Int?)
-
-private val pageScenarios = listOf(
-    PageScenario("TC-2.8", "null — default (last saved / page 1)", null),
-    PageScenario("TC-2.5", "page 1 — Al-Fatiha",                  1),
-    PageScenario("TC-2.7", "page 300 — mid-range",                 300),
-    PageScenario("TC-2.6", "page 604 — last page",                 604),
-)
-
-// ── Main test screen ──────────────────────────────────────────────────────────
 @Composable
-fun QA21TestScreen() {
-    var scenario by remember { mutableStateOf(pageScenarios[1]) }
-    var viewKey  by remember { mutableStateOf(0) }
+fun QA24TestScreen() {
+    var lastSelectedVerse by remember { mutableStateOf<Verse?>(null) }
+    var lastPage by remember { mutableStateOf<Int?>(null) }
+    
+    var enableCallbacks by remember { mutableStateOf(true) }
+    var currentHighlight by remember { mutableStateOf<Verse?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
-
         // ── Header ───────────────────────────────────────────
         Surface(
             tonalElevation = 4.dp,
@@ -67,16 +60,11 @@ fun QA21TestScreen() {
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
-                    text = "QA-2.1 — MushafView Basic Rendering",
+                    text = "QA-2.4 — Callbacks & Persistence",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "${scenario.tcLabel}  •  initialPage = ${scenario.page?.toString() ?: "null"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = scenario.description,
+                    text = "Page: ${lastPage ?: "--"} | Verse: ${lastSelectedVerse?.toString() ?: "--"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -84,23 +72,21 @@ fun QA21TestScreen() {
         }
 
         // ── MushafView ───────────────────────────────────────
-        // TC-2.1 / TC-2.2: all other params left at library defaults so
-        //   Arabic text + tashkeel render out of the box.
-        // TC-2.3 / TC-2.4: rotate the device — layout adapts automatically.
-        key(viewKey) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                MushafView(
-                    initialPage = scenario.page,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            MushafView(
+                initialPage = null, // so it restores from previous save
+                highlightedVerse = currentHighlight,
+                onVerseSelected = if (enableCallbacks) { { verse -> lastSelectedVerse = verse } } else null,
+                onPageChanged = if (enableCallbacks) { { page -> lastPage = page } } else null,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        // ── initialPage Controls ──────────────────────────────
+        // ── Controls ─────────────────────────────────────────
         Surface(
             tonalElevation = 8.dp,
             modifier = Modifier.fillMaxWidth()
@@ -109,37 +95,40 @@ fun QA21TestScreen() {
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "initialPage — tap to switch test case",
-                    style = MaterialTheme.typography.labelMedium
-                )
+                // Callbacks toggle
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    pageScenarios.forEach { s ->
-                        FilterChip(
-                            selected = scenario == s,
-                            onClick = {
-                                scenario = s
-                                viewKey++ // re-create MushafView so initialPage is applied fresh
-                            },
-                            label = {
-                                Text(
-                                    text = "${s.tcLabel}\n${s.page?.toString() ?: "null"}",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        )
+                    Text("Callbacks", style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(70.dp))
+                    FilterChip(
+                        selected = enableCallbacks,
+                        onClick = { enableCallbacks = !enableCallbacks },
+                        label = { Text(if (enableCallbacks) "ON" else "OFF") }
+                    )
+                }
+                
+                // Highlight controls
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Highlight", style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(70.dp))
+                    Button(
+                        onClick = { currentHighlight = lastSelectedVerse },
+                        enabled = lastSelectedVerse != null && currentHighlight != lastSelectedVerse
+                    ) {
+                        Text("Set Last")
+                    }
+                    Button(
+                        onClick = { currentHighlight = null },
+                        enabled = currentHighlight != null
+                    ) {
+                        Text("Clear")
                     }
                 }
-                Text(
-                    text = "TC-2.3 / TC-2.4 : rotate the device to test portrait & landscape",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
